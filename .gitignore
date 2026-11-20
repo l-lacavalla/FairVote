@@ -1,0 +1,14 @@
+# Python / venv
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+env/
+.venv/
+
+# VS Code
+.vscode/
+
+# Ambiente e database locali
+.env
+*.sqlite3
