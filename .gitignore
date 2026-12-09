@@ -12,3 +12,10 @@ env/
 # Ambiente e database locali
 .env
 *.sqlite3
+
+# Blockchain
+blockchain/node_modules/
+blockchain/cache/
+blockchain/artifacts/
+*.ptau
+*.zkey
