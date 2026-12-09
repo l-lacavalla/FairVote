@@ -25,3 +25,8 @@ async def dbCon():
     await Tortoise.init(config=DATABASE_CONFIG)
     #await Tortoise.generate_schemas()
     print("Database successfully connected.")
+
+async def dbDisconnect():
+    """Per disconnettersi dal database"""
+    await Tortoise.close_connections()
+    print("Database successfully disconnected.")
