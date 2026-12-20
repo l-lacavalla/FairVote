@@ -1,19 +1,19 @@
-'''Importo il framework FastAPI per creare come in Node.js app che gestirà tutte le richieste http'''
 from fastapi import FastAPI
-from controller.DBController import dbCon
-from contextlib import asynccontextmanager # Serve per gestire await in lifespan
+from contextlib import asynccontextmanager
 
+from controller.DBController import db_con, db_close
+
+# Avvio/Chiusura dell'applicazione e del DB
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Eseguito all'avvio del server"""
-
-    await dbCon()
+    await db_con()
 
     print("Server started successfully.")
+    
+    yield
 
-    yield # Fondamentale nelle async functions e svolge una funzione simile al middleware
+    await db_close()
+
     print("Server stopped.")
 
-app = FastAPI(lifespan=lifespan)
-
-# Non indico qui la porta perchè con uvicorn la si specifica quando si avvia il backend
+app = FastAPI(lifespan = lifespan)
