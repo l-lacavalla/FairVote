@@ -15,7 +15,6 @@ DATABASE_CONFIG = {
     "apps": {
         "models": {
             "models": [
-                "models.voter_model",
                 "models.election_model",
                 "models.merkle_tree_model",
                 "models.voter_election_model"
