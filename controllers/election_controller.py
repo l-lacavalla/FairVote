@@ -1,29 +1,57 @@
-from fastapi import HTTPException # Per catturare gli errori
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException # Per catturare gli errori
 from tortoise.exceptions import IntegrityError
 from datetime import datetime, timezone
-from dotenv import load_dotenv
-import os, hmac, hashlib
+from pathlib import Path
 
-from models.election_model import Election, ElectionType
-from models.voter_election_model import VoterElection
-from models.merkle_tree_model import MerkleTree
+from models.election_model import Election
 from controllers.merkle_tree_controller import create_tree
 
-load_dotenv()
+async def management_census(census_file: UploadFile, election_id: str, skip_header: bool = False):
+    """Salva il file in un path del backend e restituisce il numero di elettori aventi diritto"""
+    census_dir = Path("files")
+    destination = census_dir / f"{election_id}.csv"
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    
+    count = 0
+    try:
+        with destination.open("wb") as buffer:
+            for idx, raw_line in enumerate(census_file.file):
+                buffer.write(raw_line)
+                if skip_header and idx == 0: # si pone skip_heade = True se il file presenta un titolo
+                    continue
+                if raw_line.strip(): # permette di ignorare le righe vuote nel file
+                    count += 1
+    finally:
+        await census_file.close()
+
+    # TEST
+    print(destination)
+    print(count)
+    print(election_id)
+
+    return count
+
+
 
 async def create_election(
-        type: str,
-        description: str,
-        voting_start: str,
-        voting_end: str,
-        name: str = ""
+        type: str = Form(),
+        description: str = Form(),
+        voting_start: str = Form(),
+        voting_end: str = Form(),
+        census_file: UploadFile = File(),
+        name: str | None = Form(None)
     ):
-    """Creazione election da parte di un funzionario pubblico"""
+    """Creazione election e upload del Censimento da parte di un funzionario pubblico"""
+    
+    # Controlla che il file .csv sia stato caricato e che sia con l'estensione corretta
+    if not census_file.filename or not census_file.filename.endswith(".csv"):
+        raise HTTPException(status_code = 400, detail="Census file not uploaded or it doesn't end with '.csv'.")
+    
     try:
         if (type!="" and description!="" and voting_start!="" and voting_end!=""):
             tree = await create_tree()
             if (type=="national" or type=="referendum"):
-                return await Election.create(
+                election = await Election.create(
                     type = type,
                     description = description,
                     voting_start = voting_start,
@@ -32,7 +60,7 @@ async def create_election(
                 )
             else:
                 if (name!=""):
-                    return await Election.create(
+                    election = await Election.create(
                         type = type,
                         name = name,
                         description = description,
@@ -40,8 +68,16 @@ async def create_election(
                         voting_end = voting_end,
                         tree_id = tree,
                     )
+
+            n_eligible_voters = await management_census(census_file, str(election.id))
+            election.eligible_count = n_eligible_voters
+            await election.save(update_fields=["eligible_count"])
+            
+            return election
     except IntegrityError:
         raise HTTPException(status_code=409, detail="Missing value in input data.")
+
+
 
 async def update_election_status():
     """Aggiorna lo status dell'election in automatico quando la data corrente corrisponde a voting_start o a voting_end"""
@@ -57,24 +93,3 @@ async def update_election_status():
         status="open",
         voting_end__lte = current_date
     ).update(status="close")
-
-
-
-
-"""
-# generazione dell'id del voter
-    secret_server = os.environ["IDENTITY_HMAC_KEY"].encode()
-    cf = fiscal_code.strip().upper()
-    hash = hmac.new(secret_server, cf.encode(), hashlib.sha256).hexdigest()
-
-    # controllo che l'elettore non si sia già registrato
-    has_id = await Voter.exists(id=hash)
-
-    if has_id == False:
-        voter = await Voter.create(
-            id = hash
-        )
-        return {"ok": True, "message": "Voter successfully registered."}
-    else:
-        return {"ok": True, "message": "Voter successfully logged."}
-"""
