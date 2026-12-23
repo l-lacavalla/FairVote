@@ -1,11 +1,12 @@
 from fastapi import FastAPI, HTTPException
-from tortoise.exceptions import IntegrityError
+from tortoise.transactions import in_transaction
 from pathlib import Path
 from dotenv import load_dotenv
 import os, hmac, hashlib
 
 from models.election_model import Election
 from models.voter_election_model import VoterElection
+from controllers.merkle_tree_controller import create_node
 
 load_dotenv()
 
@@ -33,7 +34,7 @@ def is_fiscal_code_in_censius(election_id: str, fc: str):
     return False
 
 
-async def registrate_to_elections(fiscal_code: str):
+async def registrate_to_elections(fiscal_code: str, commitment: str):
     """Registrare l'elettore ad eventuali elezioni e Restituisce un'array delle elezioni ha cui è iscritto"""
     # ricavo la lista delle elezioni aperte o in fase di registrazione
     draft_open_elections = await Election.filter(status__in=["draft", "open"]).all()
@@ -60,15 +61,22 @@ async def registrate_to_elections(fiscal_code: str):
     # Effettuo il controllo sul censimento delle elezioni aperte o in fase di registrazione e creo i record
     registered_election_id = []
     
-    for e_id in election_ids:
-
-        is_in_censius = is_fiscal_code_in_censius(e_id, fiscal_code)
-
+    for election in draft_open_elections:
+    
+        is_in_censius = is_fiscal_code_in_censius(election.id, fiscal_code)
+    
         if is_in_censius:
-            await VoterElection.create(
-                election_id_id = e_id,
-                voter_hash = voter_hash,
-            )
-            registered_election_id.append(e_id)
+            async with in_transaction():
+                rec = await VoterElection.create(
+                    election_id_id = election.id,
+                    voter_hash = voter_hash,
+                )
+    
+                await create_node(election.tree_id_id, commitment)
+    
+                rec.is_registered = True
+                await rec.save(update_fields=["is_registered"])
+    
+            registered_election_id.append(election.id)
 
     return registered_election_id

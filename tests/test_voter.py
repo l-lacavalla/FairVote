@@ -66,8 +66,8 @@ async def test_registrate_voter(tmp_path, monkeypatch):
     assert (Path("files") / f"{ongoing.id}.csv").exists()
     assert (Path("files") / f"{finished.id}.csv").exists()
 
-    registerd_ids1 = await registrate_to_elections("LCVLCU03D69A669C")
-    registerd_ids2 = await registrate_to_elections("LCVLCU80A01A669K")
+    registerd_ids1 = await registrate_to_elections("LCVLCU03D69A669C", "0x" + "1" * 64)
+    registerd_ids2 = await registrate_to_elections("LCVLCU80A01A669K", "0x" + "2" * 64)
 
     assert registerd_ids1 == [future.id]
     assert registerd_ids2 == [ongoing.id]
