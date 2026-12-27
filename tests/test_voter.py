@@ -4,8 +4,8 @@ from datetime import datetime, timedelta, timezone
 from fastapi import UploadFile
 from pathlib import Path
 
-from controllers.election_controller import create_election, update_election_status
-from controllers.voter_controller import registrate_to_elections
+from controllers.election_controller import create_election, update_election_status, get_election
+from controllers.voter_controller import registrate_to_elections, compute_voter_hash
 
 async def test_registrate_voter(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
@@ -64,10 +64,23 @@ async def test_registrate_voter(tmp_path, monkeypatch):
 
     assert (Path("files") / f"{future.id}.csv").exists()
     assert (Path("files") / f"{ongoing.id}.csv").exists()
-    assert (Path("files") / f"{finished.id}.csv").exists()
 
-    registerd_ids1 = await registrate_to_elections("LCVLCU03D69A669C", "0x" + "1" * 64)
-    registerd_ids2 = await registrate_to_elections("LCVLCU80A01A669K", "0x" + "2" * 64)
+    assert not (Path("files") / f"{finished.id}.csv").exists()
+    assert (Path("archive") / f"{finished.id}_leaves.txt").exists()
+    assert finished.archive_hash
+
+    registerd_ids1 = await registrate_to_elections(compute_voter_hash("LCVLCU03D69A669C"), "0x" + "1" * 64)
+    registerd_ids2 = await registrate_to_elections(compute_voter_hash("LCVLCU80A01A669K"), "0x" + "2" * 64)
 
     assert registerd_ids1 == [future.id]
     assert registerd_ids2 == [ongoing.id]
+
+    elections1 = []
+
+    for e_id in registerd_ids1:
+        election = await get_election(e_id, compute_voter_hash("LCVLCU03D69A669C"))
+
+        if election != None:
+            elections1.append(election)
+
+    assert elections1 == [future]

@@ -33,10 +33,10 @@ async def compute_parent_value(tree: MerkleTree, level: int, index: int, current
         sibling_val = zeros[level]
     
     # calcolo il nuovo value del parent node
-        if index % 2 == 0: # Nota: fratello dx ha numero dispari
-            parent_val = poseidon.hash(2, [current, sibling_val])
-        else:
-            parent_val = poseidon.hash(2, [sibling_val, current])
+    if index % 2 == 0: # Nota: fratello dx ha numero dispari
+        parent_val = poseidon.hash(2, [current, sibling_val])
+    else:
+        parent_val = poseidon.hash(2, [sibling_val, current])
     
     return parent_val
 
@@ -72,7 +72,6 @@ async def create_node(tree_id: int, commitment: str):
         current = int(commitment, 16) # poichè commitment è una string e Poseidon lavora solo con dati di tipo int, lo trasformo in un numero in base 16
 
         for level in range(tree.depth):
-            # 
             await MerkleNode.update_or_create(
                 tree_id = tree,
                 level = level,

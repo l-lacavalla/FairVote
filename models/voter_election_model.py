@@ -10,4 +10,4 @@ class VoterElection(models.Model):
 
     class Meta:
         table = "voter_elections"
-        unique_together = (("voter_hash", "election_id"))
+        unique_together = (("voter_hash", "election_id"),)

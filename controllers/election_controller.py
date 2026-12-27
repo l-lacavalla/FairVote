@@ -1,45 +1,113 @@
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException # Per catturare gli errori
+from fastapi import FastAPI, UploadFile, HTTPException # Per catturare gli errori
 from tortoise.exceptions import IntegrityError
+from tortoise.transactions import in_transaction
 from datetime import datetime, timezone
 from pathlib import Path
-import shutil
+import shutil, hashlib
 
 from models.election_model import Election
+from models.merkle_tree_model import MerkleTree, MerkleNode
+from models.voter_election_model import VoterElection
+
 from controllers.merkle_tree_controller import create_tree
+from dependences.voter_dependence import is_registered
+from controllers.voter_controller import compute_voter_hash
 
+PAGE = 10_000
 
-
-def count_voters(census_file: UploadFile, skip_header: bool = False):
-    """Calcolare il numero di elettori aventi diritto voto nell'elezione"""
-    count = 0
+def hash_census(census_file: UploadFile, skip_header: bool = False):
+    """Legge il file e restituisce i codici fiscali hashati"""
+    census_file.file.seek(0)
+    hashes = []
 
     for idx, raw_line in enumerate(census_file.file):
-        if skip_header and idx == 0: # si pone skip_heade = True se il file presenta un titolo
+        if skip_header and idx == 0:
             continue
-        if raw_line.strip(): # permette di ignorare le righe vuote nel file
-            count += 1
 
-    census_file.file.seek(0) # Serve per tornare all'inizio del file per salvarlo
+        line = raw_line.decode("utf-8-sig").strip()
+        if not line:
+            continue
 
-    return count
+        hashes.append(compute_voter_hash(line))
 
-def save_census(census_file: UploadFile, election_id: str, skip_header: bool = False):
+    return hashes
+
+def save_census(hashes: list, election_id: str):
     """Salva il file in un path del server"""
     destination = Path("files") / f"{election_id}.csv"
     destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text("\n".join(hashes) + ("\n" if hashes else ""), encoding="utf-8")
+
+def sha256_file(path: Path):
+    h = hashlib.sha256()
+
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+
+    return h.hexdigest()
+
+
+
+async def on_election_open(election: Election):
+    """Inizializzo i valori di published_leaves e published_root"""
+    tree = await MerkleTree.get(id=election.tree_id_id)
+
+    election.published_leaves = tree.leaves_count
+    election.published_root = tree.merkle_root
+
+    await election.save(update_fields=["published_leaves", "published_root"])
+
+async def exported_leaves(election: Election):
+    path = Path("archive") / f"{election.id}_leaves.txt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
     
-    with destination.open("wb") as buffer:
-        shutil.copyfileobj(census_file.file, buffer)
+    written = 0
+    with tmp.open("w", encoding="utf-8", newline="\n") as f:
+        offset = 0
+        while True:
+            rows = await MerkleNode.filter(tree_id = election.tree_id_id, level=0).order_by("node_index").offset(offset).limit(PAGE).values_list("value", flat=True)
+    
+            if not rows:
+                break
+    
+            for value in rows:
+                f.write(value + "\n")
+    
+            written += len(rows)
+            offset += PAGE
+    
+    tree = await MerkleTree.get(id=election.tree_id_id)
+    if written != tree.leaves_count:
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError(f"Exported leaves {written} != leaves_count {tree.leaves_count}")
+    
+    tmp.replace(path)
+    return path
+
+async def on_election_close(election: Election):
+    """Genero l'hash dei nodi del Merkle Tree, i quali vengono cancellati assieme al censimento"""
+    if not election.archive_hash:
+        path = await exported_leaves(election)
+        election.archive_hash = sha256_file(path)
+        await election.save(update_fields=["archive_hash"])
+
+    async with in_transaction():
+        await MerkleNode.filter(tree_id=election.tree_id_id, level__gt=0).delete()
+        await VoterElection.filter(election_id=election.id).delete()
+
+    Path("files", f"{election.id}.csv").unlink(missing_ok=True)
 
 
 
 async def create_election(
-        type: str = Form(),
-        description: str = Form(),
-        voting_start: str = Form(),
-        voting_end: str = Form(),
-        census_file: UploadFile = File(),
-        name: str | None = Form(None)
+        type: str,
+        description: str,
+        voting_start: str,
+        voting_end: str,
+        census_file: UploadFile,
+        name: str | None = None
     ):
     """Creazione election e upload del Censimento da parte di un funzionario pubblico"""
     
@@ -47,7 +115,11 @@ async def create_election(
     if not census_file.filename or not census_file.filename.endswith(".csv"):
         raise HTTPException(status_code = 400, detail="Census file not uploaded or it doesn't end with '.csv'.")
 
-    n_eligible_voters = count_voters(census_file)
+    hashes = hash_census(census_file)
+    if not hashes:
+        raise HTTPException(422, "Census file is empy.")
+
+    n_eligible_voters = len(hashes)
     
     try:
         if (type!="" and description!="" and voting_start!="" and voting_end!=""):
@@ -73,7 +145,7 @@ async def create_election(
                         tree_id = tree,
                     )
 
-            save_census(census_file, str(election.id))
+            save_census(hashes, str(election.id))
             
             return election
     except IntegrityError:
@@ -83,15 +155,40 @@ async def create_election(
 
 async def update_election_status():
     """Aggiorna lo status dell'election in automatico quando la data corrente corrisponde a voting_start o a voting_end"""
-    current_date = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
 
-    # voting_start__lte e voting_end__lte ho aggiunto __lte per dire minore o uguale
-    await Election.filter(
-        status="draft",
-        voting_start__lte = current_date
-    ).update(status="open")
+    # voting_start__lte ho aggiunto _lte per dire minore o uguale
+    # Per ogni elezione che passa da status 'draft' -> 'open' devo instanziare published_root e published_leaves
+    to_open = await Election.filter(status="draft", voting_start__lte = now)
+    for election in to_open:
+        if await Election.filter(id=election.id, status="draft").update(status="open"):
+            await on_election_open(election)
 
-    await Election.filter(
-        status="open",
-        voting_end__lte = current_date
-    ).update(status="close")
+
+    # Per ogni elezione che passa da status 'open' -> 'close' devo instanziare archive_hash e poi eliminare censimento e nodi del tree
+    to_close = await Election.filter(status="open", voting_end__lte = now)
+    for election in to_close:
+        if await Election.filter(id=election.id, status="open").update(status="close"):
+            await on_election_close(election)
+
+
+
+async def get_election(id: str, hash: str):
+    """Ricavare le informazioni di un'election"""
+    if id == "":
+        raise HTTPException(409, "Election id missed.")
+
+    election = await Election.get_or_none(id = id)
+
+    if election == None:
+        raise HTTPException(404, "Election not found.")
+
+    voter_status = await is_registered(id, hash)
+
+    if not voter_status:
+        return None
+
+    if election.status == "close":
+        return None
+    else:
+        return election
