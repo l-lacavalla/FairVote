@@ -10,6 +10,12 @@ python -m pip install authlib httpx itsdangerous
 Avvio backend:
 uvicorn main:app --port 8000
 
+Avvio frontend:
+npm run dev
+
+Avvio docker su Shell:
+docker start keycloak
+
 LEGGI:
 1) Creare una scheda per visualizzare le votazioni a cui l'elettore ha votato
 

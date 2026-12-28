@@ -6,7 +6,8 @@ from dependences.oidc import oauth
 from controllers.voter_controller import compute_voter_hash
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-FRONTEND_URL = "http://localhost:8000"
+
+FRONTEND_URL = "http://localhost:5173"
 
 @router.get("/login") # collega l'utente alla schermata di login della CIE
 async def login(request: Request):
