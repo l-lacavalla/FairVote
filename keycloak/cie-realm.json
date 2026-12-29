@@ -1,0 +1,68 @@
+{
+  "realm": "cie",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "clients": [
+    {
+      "clientId": "fairvote-backend",
+      "name": "FairVote Backend (CIE)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "TEXLDU99EKPB9Vnq4V3QziaFsAxSNbYiRY1JbPhGhcUYOb8x5RhUFYynTxuSjxuG7AvbM2GzwNV8O79tgGoCWa",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:8000/auth/callback"
+      ],
+      "webOrigins": [
+        "http://localhost:8000",
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "fiscal_number_mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "userinfo.token.claim": "true",
+            "user.attribute": "fiscal_number",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "fiscal_number",
+            "jsonType.label": "String"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "mario.rossi",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Mario",
+      "lastName": "Rossi",
+      "email": "mario.rossi@example.it",
+      "attributes": {
+        "fiscal_number": [
+          "TINIT-RSSMRA80A01H501U"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Naruto2003",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}

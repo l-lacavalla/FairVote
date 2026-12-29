@@ -4,7 +4,7 @@ services:
     container_name: fairvote-postgres
     environment:
       POSTGRES_USER: ${DB_USERNAME:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-Camera290!}
       POSTGRES_DB: ${DB_NAME:-fairvote_db}
     ports:
       - "5432:5432"
@@ -15,6 +15,22 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    networks:
+      - fairvote_net
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: keycloak
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./keycloak/cie-realm.json:/opt/keycloak/data/import/cie-realm.json:ro
     networks:
       - fairvote_net
 
@@ -39,7 +55,7 @@ services:
     build: ./backend
     container_name: fairvote-backend
     env_file:
-      - path: .env
+      - path: ./backend/.env
         required: false
     environment:
       DB_HOST: postgres
@@ -47,8 +63,7 @@ services:
       BLOCKCHAIN_RPC_URL: http://blockchain:8545
       BLOCKCHAIN_DEPLOYED_PATH: /shared/deployed.json
       FRONTEND_URL: http://localhost:5173
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      OIDC_METADATA_URL: http://keycloak:8080/realms/cie/.well-known/openid-configuration
     ports:
       - "8000:8000"
     volumes:
@@ -58,6 +73,8 @@ services:
         condition: service_healthy
       blockchain:
         condition: service_healthy
+      keycloak:
+        condition: service_started
     networks:
       - fairvote_net
 
