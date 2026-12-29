@@ -19,3 +19,5 @@ blockchain/cache/
 blockchain/artifacts/
 *.ptau
 *.zkey
+blockchain/types/
+blockchain/circuits/build/
