@@ -15,7 +15,7 @@ async def is_registered(election_id: str, hash: str):
 
     election = await Election.get_or_none(id = election_id)
     
-    if Election is None:
+    if election is None:
         raise HTTPException(404, "Election not exists.")
 
     rec = await VoterElection.get_or_none(election_id=election_id, voter_hash=hash)

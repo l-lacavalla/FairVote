@@ -6,6 +6,7 @@ import os, hmac, hashlib
 
 from models.election_model import Election
 from models.voter_election_model import VoterElection
+from models.merkle_tree_model import MerkleTree
 from controllers.merkle_tree_controller import create_node
 
 load_dotenv()
@@ -74,6 +75,18 @@ async def registrate_to_elections(hash: str, commitment: str):
     
                 rec.is_registered = True
                 await rec.save(update_fields=["is_registered"])
+
+                status_val = (
+                election.status.value
+                if hasattr(election.status, "value")
+                else election.status
+                )
+                
+                if status_val == "open":
+                    tree = await MerkleTree.get(id=election.tree_id_id)
+                    election.published_leaves = tree.leaves_count
+                    election.published_root = tree.merkle_root
+                    await election.save(update_fields=["published_leaves", "published_root"])
     
             registered_election.append(election)
 
