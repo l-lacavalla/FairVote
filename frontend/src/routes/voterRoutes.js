@@ -1,4 +1,5 @@
 import {API_URL} from "./authRoutes.js";
+import { getCommitment } from "../commitment.js";
 
 //Chiedere da cosa è composto commitment e come generare Nullifier e Secret
 export async function getElections() {
@@ -11,6 +12,8 @@ export async function getElections() {
 }
 
 export async function registerToElections(commitment) {
+  commitment = getCommitment();
+
   const res = await fetch(`${API_URL}/home`, {
     method: "POST",
     credentials: "include",

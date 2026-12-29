@@ -129,6 +129,9 @@ async def create_election(
     if type not in ("national", "referendum") and not name:
         raise HTTPException(status_code=400, detail="Name is required for regional/municipal elections.")
 
+    if type not in ("referendum") and not candidates:
+        raise HTTPException(status_code=400, detail="Candidate is required for national/regional/municipal elections.")
+
     parsed_candidates = _parse_candidates(candidates)
     
     # Controlla che il file .csv sia stato caricato e che sia con l'estensione corretta

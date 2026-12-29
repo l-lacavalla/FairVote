@@ -49,7 +49,10 @@ export default function CreateElection() {
         <option value="referendum">Referendum</option>
       </select>
 
-      <input name="name" className="form-control mb-3" placeholder="Nome" aria-label="Nome" />
+      {type !== "national" && type !== "referendum" && (
+        <input name="name" className="form-control mb-3" placeholder="Nome" aria-label="Nome"/>
+      )}
+
       <textarea name="description" className="form-control mb-3"
                 placeholder="Descrizione" aria-label="Descrizione" />
 
