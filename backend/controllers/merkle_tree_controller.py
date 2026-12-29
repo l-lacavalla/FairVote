@@ -1,12 +1,23 @@
+import os
 from fastapi import HTTPException
 from tortoise.transactions import in_transaction
 from circomlibpy.poseidon import PoseidonHash
 from models.merkle_tree_model import MerkleNode, MerkleTree
-from models.voter_election_model import VoterElection
-import math
 
 poseidon = PoseidonHash()
 EMPTY_LEAF = 0 # valore di una leaf vuota al livello = 0, ovvero il livello in cui vengono inseriti tutti i commitment dei voter
+CIRCUIT_TREE_DEPTH = int(os.getenv("ZK_TREE_DEPTH", "4")) # deve coincidere con FairVote(levels) in vote.circom
+
+
+def parse_field_int(value: str | int) -> int:
+    """Converte un commitment/hash (esadecimale 0x... o decimale) in intero per Poseidon/Circom."""
+    if isinstance(value, int):
+        return value
+    cleaned = str(value).strip()
+    if cleaned.lower().startswith("0x"):
+        return int(cleaned, 16)
+    return int(cleaned, 10)
+
 
 def compute_zeros(depth: int):
     """Calcolo della root dell'empty tree"""
@@ -18,9 +29,11 @@ def compute_zeros(depth: int):
 
     return zeros
 
+
 def to_hex(value: int):
     """Per trasformare il valore int hashato in una string di 66 caratteri"""
     return f"0x{value:064x}"
+
 
 async def compute_parent_value(tree: MerkleTree, level: int, index: int, current: int, zeros: list[int]):
     # con index ^ 1 (^ operatore XOR bit a bit) inverte l'ultimo bit per prendere il nodo fratello di quello corrente 
@@ -41,13 +54,17 @@ async def compute_parent_value(tree: MerkleTree, level: int, index: int, current
     return parent_val
 
 
-
 async def create_tree(n_leaves: int):
-    """Creazione del record Merkle Tree"""
+    """Creazione del record Merkle Tree con profondità fissa allineata al circuito Circom."""
     if n_leaves <= 0:
         raise HTTPException(409, "Error to insert input values.")
-    depth = math.ceil(math.log2(n_leaves))
+    if n_leaves > 2 ** CIRCUIT_TREE_DEPTH:
+        raise HTTPException(
+            409,
+            f"Too many voters ({n_leaves}) for ZK circuit depth {CIRCUIT_TREE_DEPTH} (max {2 ** CIRCUIT_TREE_DEPTH}).",
+        )
 
+    depth = CIRCUIT_TREE_DEPTH
     zeros = compute_zeros(depth) # viene passata la lista con tutti i valori intermedi sino alla root
 
     tree = await MerkleTree.create(
@@ -56,7 +73,6 @@ async def create_tree(n_leaves: int):
     )
 
     return tree
-
 
 
 async def create_node(tree_id: int, commitment: str):
@@ -69,7 +85,7 @@ async def create_node(tree_id: int, commitment: str):
 
         zeros = compute_zeros(tree.depth)
         index = tree.leaves_count # la prima foglia ha indice 0
-        current = int(commitment, 16) # poichè commitment è una string e Poseidon lavora solo con dati di tipo int, lo trasformo in un numero in base 16
+        current = parse_field_int(commitment) # supporta sia decimali (JS BigInt) sia hex (0x...)
 
         for level in range(tree.depth):
             await MerkleNode.update_or_create(
@@ -87,3 +103,37 @@ async def create_node(tree_id: int, commitment: str):
         tree.leaves_count += 1
         tree.merkle_root = to_hex(current)
         await tree.save(update_fields=["leaves_count", "merkle_root"])
+        return tree
+
+
+async def get_merkle_proof(tree_id: int, commitment: str) -> dict:
+    """Restituisce pathElements, pathIndices e root in formato compatibile con snarkjs."""
+    tree = await MerkleTree.get_or_none(id=tree_id)
+    if tree is None or tree.depth is None:
+        raise HTTPException(404, "Merkle tree not found")
+
+    leaf_hex = to_hex(parse_field_int(commitment))
+    leaf = await MerkleNode.get_or_none(tree_id=tree, level=0, value=leaf_hex)
+    if leaf is None:
+        raise HTTPException(404, "Commitment not found in Merkle tree")
+
+    zeros = compute_zeros(tree.depth)
+    path_elements: list[str] = []
+    path_indices: list[int] = []
+    idx = leaf.node_index
+
+    for level in range(tree.depth):
+        sibling = await MerkleNode.get_or_none(tree_id=tree, level=level, node_index=idx ^ 1)
+        sibling_val = int(sibling.value, 16) if sibling is not None else zeros[level]
+        path_elements.append(str(sibling_val))
+        path_indices.append(idx % 2)
+        idx //= 2
+
+    return {
+        "root": str(int(tree.merkle_root, 16)),
+        "root_hex": tree.merkle_root,
+        "depth": tree.depth,
+        "leaf_index": leaf.node_index,
+        "pathElements": path_elements,
+        "pathIndices": path_indices,
+    }

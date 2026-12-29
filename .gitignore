@@ -21,3 +21,4 @@ blockchain/artifacts/
 *.zkey
 blockchain/types/
 blockchain/circuits/build/
+blockchain/deployed.json

@@ -1,16 +1,19 @@
 import os # Serve per ricavare le variabili d'ambiente dal file .env
+from urllib.parse import quote_plus
 from tortoise import Tortoise # Framework per PostgreSQL
 from dotenv import load_dotenv # Serve per la lettura del file .env
 
 load_dotenv()
 
-DB_USERNAME = os.getenv("DB_USERNAME")
-DB_PASSWORD = os.getenv("DB_PASSWORD")
-DB_NAME = os.getenv("DB_NAME")
+DB_USERNAME = os.getenv("DB_USERNAME", "postgres")
+DB_PASSWORD = quote_plus(os.getenv("DB_PASSWORD", ""))
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_PORT = os.getenv("DB_PORT", "5432")
+DB_NAME = os.getenv("DB_NAME", "fairvote_db")
 
 DATABASE_CONFIG = {
     "connections": {
-        "default": f"postgres://{DB_USERNAME}:{DB_PASSWORD}@localhost:5432/{DB_NAME}"
+        "default": f"postgres://{DB_USERNAME}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
     },
     "apps": {
         "models": {

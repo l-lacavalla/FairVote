@@ -10,6 +10,7 @@ from models.merkle_tree_model import MerkleTree, MerkleNode
 from models.voter_election_model import VoterElection
 
 from controllers.merkle_tree_controller import create_tree
+from controllers.blockchain_controller import sync_election_to_chain
 from dependences.voter_dependence import is_registered
 from controllers.voter_controller import compute_voter_hash
 
@@ -69,6 +70,7 @@ async def on_election_open(election: Election):
     election.published_root = tree.merkle_root
 
     await election.save(update_fields=["published_leaves", "published_root"])
+    await sync_election_to_chain(election)
 
 async def exported_leaves(election: Election):
     path = Path("archive") / f"{election.id}_leaves.txt"
@@ -110,6 +112,7 @@ async def on_election_close(election: Election):
         await VoterElection.filter(election_id=election.id).delete()
 
     Path("files", f"{election.id}.csv").unlink(missing_ok=True)
+    await sync_election_to_chain(election)
 
 
 

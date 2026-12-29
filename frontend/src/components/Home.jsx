@@ -1,15 +1,13 @@
 import { useState, useEffect, useRef } from "react";
 import ElectionCard from "./ElectionCard.jsx";
 import { getElections, registerToElections } from "../routes/voterRoutes.js";
+import { getCommitmentString } from "../commitment.js";
 
 export default function Home() {
   const [elections, setElections] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const started = useRef(false);
-
-  // TODO: temporaneo, sostituire con getCommitment()
-  const TEMP_COMMITMENT = "0x" + "3039".padStart(64, "0")
 
   useEffect(() => {
     if (started.current) return; // evita il doppio POST di StrictMode
@@ -18,7 +16,7 @@ export default function Home() {
     const loadElections = async () => {
       // Se la registrazione fallisce, mostro comunque le elezioni già registrate
       try {
-        await registerToElections(TEMP_COMMITMENT);
+        await registerToElections(getCommitmentString());
       } catch (err) {
         console.error("Errore nella registrazione:", err);
       }

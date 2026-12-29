@@ -1,7 +1,6 @@
-import {API_URL} from "./authRoutes.js";
-import { getCommitment } from "../commitment.js";
+import { API_URL } from "./authRoutes.js";
+import { getCommitmentString } from "../commitment.js";
 
-//Chiedere da cosa è composto commitment e come generare Nullifier e Secret
 export async function getElections() {
   const res = await fetch(`${API_URL}/home`, {
     method: "GET",
@@ -12,13 +11,13 @@ export async function getElections() {
 }
 
 export async function registerToElections(commitment) {
-  commitment = getCommitment();
+  const value = commitment || getCommitmentString();
 
   const res = await fetch(`${API_URL}/home`, {
     method: "POST",
     credentials: "include",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({commitment})
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ commitment: value }),
   });
   if (!res.ok) throw new Error("Error in registerToElections");
   return res.json();

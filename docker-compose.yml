@@ -1,0 +1,80 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fairvote-postgres
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-fairvote_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ${DB_NAME:-fairvote_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - fairvote_net
+
+  blockchain:
+    build: ./blockchain
+    container_name: fairvote-blockchain
+    environment:
+      DEPLOYED_PATH: /shared/deployed.json
+    ports:
+      - "8545:8545"
+    volumes:
+      - shared_blockchain:/shared
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /shared/deployed.json"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    networks:
+      - fairvote_net
+
+  backend:
+    build: ./backend
+    container_name: fairvote-backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      BLOCKCHAIN_RPC_URL: http://blockchain:8545
+      BLOCKCHAIN_DEPLOYED_PATH: /shared/deployed.json
+      FRONTEND_URL: http://localhost:5173
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8000:8000"
+    volumes:
+      - shared_blockchain:/shared:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      blockchain:
+        condition: service_healthy
+    networks:
+      - fairvote_net
+
+  frontend:
+    build: ./frontend
+    container_name: fairvote-frontend
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    networks:
+      - fairvote_net
+
+volumes:
+  postgres_data:
+  shared_blockchain:
+
+networks:
+  fairvote_net:
+    driver: bridge
