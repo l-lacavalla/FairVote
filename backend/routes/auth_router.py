@@ -25,7 +25,7 @@ async def callback(request: Request):
         return RedirectResponse(f"{FRONTEND_URL}/login?error=no_fiscal_code")
 
     request.session["voter_hash"] = compute_voter_hash(fiscal_code)
-    return RedirectResponse(f"{FRONTEND_URL}/voter/register")
+    return RedirectResponse(f"{FRONTEND_URL}/home")
 
 @router.get("/me") # il frontend chiede "sono loggato?"
 async def me(request: Request):

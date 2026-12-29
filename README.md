@@ -16,6 +16,10 @@ npm run dev
 Avvio docker su Shell:
 docker start keycloak
 
+OICD credenziali utente esempio:
+mario.rossi
+Naruto2003
+
 LEGGI:
 1) Creare una scheda per visualizzare le votazioni a cui l'elettore ha votato
 

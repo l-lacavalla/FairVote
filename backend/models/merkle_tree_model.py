@@ -12,6 +12,7 @@ class MerkleNode(models.Model):
 
     class Meta:
         table = "merkle_node"
+        unique_together = (("tree_id", "level", "node_index"),)
 
 class MerkleTree(models.Model):
     id = fields.IntField(primary_key=True)

@@ -32,10 +32,9 @@ async def lifespan(app: FastAPI):
     
     yield
 
+    scheduler.shutdown()
     await db_close()
     print("Server stopped.")
-
-    scheduler.shutdown()
 
 app = FastAPI(lifespan = lifespan)
 

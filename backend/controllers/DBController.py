@@ -26,7 +26,7 @@ DATABASE_CONFIG = {
 
 async def db_con():
     """Connessione al database"""
-    await Tortoise.init(config=DATABASE_CONFIG)
+    await Tortoise.init(config=DATABASE_CONFIG, _enable_global_fallback=True)
     await Tortoise.generate_schemas()
     print("Database successfully connected.")
 

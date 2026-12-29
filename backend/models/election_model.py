@@ -23,6 +23,8 @@ class Election(models.Model):
     voting_start = fields.DateTimeField() # passa status da draft a open
     voting_end = fields.DateTimeField() # passa status da open a closed
 
+    candidates = fields.JSONField(default=list)
+
     eligible_count = fields.IntField(default=0) # numero di quanti hanno votato (non registrato)
     published_leaves = fields.IntField(default=0) # numero di foglie che può solo aumentare
     published_root = fields.CharField(null=True, max_length=66) # root del merkle_tree pubblicato sulla blockchain a chiusura del seggio

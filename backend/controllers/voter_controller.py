@@ -49,23 +49,19 @@ async def registrate_to_elections(hash: str, commitment: str):
     if not draft_open_elections:
         return []
 
-    # contiene gli id delle elezioni in draft_open_elections
-    election_ids = [election.id for election in draft_open_elections]
-
     # recupera eventuali record già presenti
-    existing_records = await VoterElection.filter(election_id_id__in = election_ids, voter_hash = hash).all()
+    existing_records = await VoterElection.filter(election_id_id__in = [e.id for e in draft_open_elections], voter_hash = hash).all()
 
-    """Questo ragionamento è dovuto al fatto che tutte le elezioni vengono caricate nello stesso istante"""
-    if len(existing_records) != 0:
-        # restituisce la lista di record dove l'elettore è registrato
-        return [rec.election_id_id for rec in existing_records]
+    registered_ids = {rec.election_id_id for rec in existing_records}
 
     # Effettuo il controllo sul censimento delle elezioni aperte o in fase di registrazione e creo i record
-    registered_election_id = []
+    registered_election: list[Election] = []
     
     for election in draft_open_elections:
+        if election.id in registered_ids:
+            continue
     
-        is_in_censius = is_voter_in_censius(election.id, hash)
+        is_in_censius = is_voter_in_censius(str(election.id), hash)
     
         if is_in_censius:
             async with in_transaction():
@@ -79,6 +75,32 @@ async def registrate_to_elections(hash: str, commitment: str):
                 rec.is_registered = True
                 await rec.save(update_fields=["is_registered"])
     
-            registered_election_id.append(election.id)
+            registered_election.append(election)
 
-    return registered_election_id
+    return registered_election
+
+
+
+async def get_voter_elections(hash: str) -> list[dict]:
+    """Restituisce le elezioni non chiuse a cui l'elettore è registrato, pronte per JSON."""
+    records = await VoterElection.filter(
+        voter_hash=hash,
+        is_registered=True,
+    ).select_related("election_id").all()
+
+    result = []
+    for rec in records:
+        e = rec.election_id
+        if e.status != "close":
+            result.append({
+                "id": str(e.id),
+                "type": e.type.value if hasattr(e.type, "value") else e.type,
+                "name": e.name,
+                "description": e.description,
+                "status": e.status.value if hasattr(e.status, "value") else e.status,
+                "voting_start": e.voting_start.isoformat(),
+                "voting_end": e.voting_end.isoformat(),
+                "candidates": e.candidates
+            })
+
+    return result

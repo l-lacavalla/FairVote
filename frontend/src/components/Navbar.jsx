@@ -1,26 +1,32 @@
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { logoutFetch } from "../routes/authRoutes.js";
 
 export default function Navbar({ authenticated, setAuthenticated }) {
   const navigate = useNavigate();
 
   const handleLogout = async () => {
-    await logoutFetch();
-    setAuthenticated(false);
-    navigate("/login");
+    try {
+      await logoutFetch();
+    } catch (err) {
+      console.error("Errore durante il logout:", err);
+    } finally {
+      setAuthenticated(false);
+      navigate("/login");
+    }
   };
 
   return (
-    <nav className="container py-2">
-      <div className="row">
-        <div className="col-auto"><Link to="/">FairVote</Link></div>
-        {authenticated ? (
-          <>
-            <div className="col-auto"><Link to="/elections">Elezioni</Link></div>
-            <button className="col-auto" onClick={handleLogout}>Logout</button>
-          </>
-        ) : (
-          <div className="col-auto"><Link to="/login">Accedi</Link></div>
+    <nav className="container py-2 border-bottom mb-3">
+      <div className="d-flex justify-content-between align-items-center">
+        <div className="fw-bold">FairVote</div>
+        {authenticated && (
+          <button
+            type="button"
+            className="btn btn-outline-secondary btn-sm"
+            onClick={handleLogout}
+          >
+            Logout
+          </button>
         )}
       </div>
     </nav>

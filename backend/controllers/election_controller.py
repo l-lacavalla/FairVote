@@ -3,7 +3,7 @@ from tortoise.exceptions import IntegrityError
 from tortoise.transactions import in_transaction
 from datetime import datetime, timezone
 from pathlib import Path
-import shutil, hashlib
+import json, hashlib
 
 from models.election_model import Election
 from models.merkle_tree_model import MerkleTree, MerkleNode
@@ -46,6 +46,18 @@ def sha256_file(path: Path):
             h.update(chunk)
 
     return h.hexdigest()
+
+def _parse_candidates(candidates: list | str | None) -> list:
+    if candidates is None:
+        return []
+    if isinstance(candidates, str):
+        parsed = json.loads(candidates)
+        if not isinstance(parsed, list):
+            raise HTTPException(400, "candidates must be a JSON list.")
+        return parsed
+    if isinstance(candidates, list):
+        return candidates
+    raise HTTPException(400, "Invalid candidates format.")
 
 
 
@@ -107,12 +119,20 @@ async def create_election(
         voting_start: str,
         voting_end: str,
         census_file: UploadFile,
-        name: str | None = None
+        name: str | None = None,
+        candidates: list | str | None = None,
     ):
     """Creazione election e upload del Censimento da parte di un funzionario pubblico"""
+    if not (type and description and voting_start and voting_end):
+        raise HTTPException(status_code=400, detail="Missing required election fields.")
+
+    if type not in ("national", "referendum") and not name:
+        raise HTTPException(status_code=400, detail="Name is required for regional/municipal elections.")
+
+    parsed_candidates = _parse_candidates(candidates)
     
     # Controlla che il file .csv sia stato caricato e che sia con l'estensione corretta
-    if not census_file.filename or not census_file.filename.endswith(".csv"):
+    if not census_file.filename or not census_file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code = 400, detail="Census file not uploaded or it doesn't end with '.csv'.")
 
     hashes = hash_census(census_file)
@@ -122,32 +142,32 @@ async def create_election(
     n_eligible_voters = len(hashes)
     
     try:
-        if (type!="" and description!="" and voting_start!="" and voting_end!=""):
-            tree = await create_tree(n_eligible_voters)
-            if (type=="national" or type=="referendum"):
-                election = await Election.create(
-                    type = type,
-                    description = description,
-                    voting_start = voting_start,
-                    voting_end = voting_end,
-                    eligible_count = n_eligible_voters,
-                    tree_id = tree,
-                )
-            else:
-                if (name!=""):
-                    election = await Election.create(
-                        type = type,
-                        name = name,
-                        description = description,
-                        voting_start = voting_start, # TIMESTAMP: '2026-12-21 15:30:54+02'
-                        voting_end = voting_end,
-                        eligible_count = n_eligible_voters,
-                        tree_id = tree,
-                    )
+        tree = await create_tree(n_eligible_voters)
+        if (type=="national" or type=="referendum"):
+            election = await Election.create(
+                type = type,
+                description = description,
+                voting_start = voting_start,
+                voting_end = voting_end,
+                candidates = parsed_candidates,
+                eligible_count = n_eligible_voters,
+                tree_id = tree,
+            )
+        else:
+            election = await Election.create(
+                type = type,
+                name = name,
+                description = description,
+                voting_start = voting_start, # TIMESTAMP: '2026-12-21 15:30:54+02'
+                voting_end = voting_end,
+                candidates = parsed_candidates,
+                eligible_count = n_eligible_voters,
+                tree_id = tree,
+            )
 
-            save_census(hashes, str(election.id))
-            
-            return election
+        save_census(hashes, str(election.id))        
+        return election
+    
     except IntegrityError:
         raise HTTPException(status_code=409, detail="Missing value in input data.")
 

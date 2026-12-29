@@ -72,13 +72,13 @@ async def test_registrate_voter(tmp_path, monkeypatch):
     registerd_ids1 = await registrate_to_elections(compute_voter_hash("LCVLCU03D69A669C"), "0x" + "1" * 64)
     registerd_ids2 = await registrate_to_elections(compute_voter_hash("LCVLCU80A01A669K"), "0x" + "2" * 64)
 
-    assert registerd_ids1 == [future.id]
-    assert registerd_ids2 == [ongoing.id]
+    assert registerd_ids1 == [future]
+    assert registerd_ids2 == [ongoing]
 
     elections1 = []
 
-    for e_id in registerd_ids1:
-        election = await get_election(e_id, compute_voter_hash("LCVLCU03D69A669C"))
+    for e in registerd_ids1:
+        election = await get_election(e.id, compute_voter_hash("LCVLCU03D69A669C"))
 
         if election != None:
             elections1.append(election)
