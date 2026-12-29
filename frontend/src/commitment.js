@@ -15,7 +15,7 @@ export function getCommitment() {
         localStorage.setItem("voterSecrets", JSON.stringify(secrets))
     }
 
-    const commitment = poseidon2([BigInt(secrets.nullifier), BigInt(secrets.secret)])
+    const commitment = poseidon2([BigInt(secrets.secret), BigInt(secrets.nullifier)])
 
     return commitment
 }
