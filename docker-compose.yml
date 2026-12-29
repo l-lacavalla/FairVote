@@ -63,7 +63,10 @@ services:
       BLOCKCHAIN_RPC_URL: http://blockchain:8545
       BLOCKCHAIN_DEPLOYED_PATH: /shared/deployed.json
       FRONTEND_URL: http://localhost:5173
-      OIDC_METADATA_URL: http://keycloak:8080/realms/cie/.well-known/openid-configuration
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      OIDC_PUBLIC_ISSUER: http://localhost:8080/realms/fairvote
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8000:8000"
     volumes:
@@ -88,9 +91,28 @@ services:
     networks:
       - fairvote_net
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:latest
+    container_name: fairvote-keycloak
+    command: start-dev
+    ports:
+      - "8080:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+    networks:
+      - fairvote_net
+
 volumes:
   postgres_data:
   shared_blockchain:
+  keycloak_data:
+    external: true
+    name: keycloak_data
 
 networks:
   fairvote_net:

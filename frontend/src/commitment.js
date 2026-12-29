@@ -26,7 +26,7 @@ export function getVoterSecrets() {
 export function getCommitment() {
   const secrets = getVoterSecrets();
   const hash = poseidon2([BigInt(secrets.secret), BigInt(secrets.nullifier)])
-  return "0x" + hash.toString(16).padStart(64, "0");
+  return hash;
 }
 
 /**
