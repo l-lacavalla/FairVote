@@ -8,6 +8,8 @@ import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import { getMe } from "./routes/authRoutes.js";
 import Module from "./components/Module.jsx";
 import VotePage from "./components/VotePage.jsx";
+import ResultsPage from "./components/ResultsPage.jsx";
+
 
 export default function App() {
   const [authenticated, setAuthenticated] = useState(null); // null = sto controllando
@@ -46,6 +48,15 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/election/:id/results"
+            element={
+              <ProtectedRoute authenticated={authenticated}>
+                <ResultsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="*" element={<Navigate to="/home" replace />} />
         </Routes>
       </main>
     </>

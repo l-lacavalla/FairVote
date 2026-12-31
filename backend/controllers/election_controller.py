@@ -200,21 +200,19 @@ async def update_election_status():
 
 
 async def get_election(id: str, hash: str):
-    """Ricavare le informazioni di un'election"""
     if id == "":
         raise HTTPException(409, "Election id missed.")
 
-    election = await Election.get_or_none(id = id)
-
-    if election == None:
+    election = await Election.get_or_none(id=id)
+    if election is None:
         raise HTTPException(404, "Election not found.")
 
-    voter_status = await is_registered(id, hash)
+    # Le elezioni chiuse sono consultabili per i risultati (VoterElection è stato cancellato per privacy)
+    if election.status == "close":
+        return election
 
+    voter_status = await is_registered(id, hash)
     if not voter_status:
         return None
 
-    if election.status == "close":
-        return None
-    else:
-        return election
+    return election

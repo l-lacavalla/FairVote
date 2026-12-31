@@ -49,6 +49,7 @@ export function decodeVoteCode(election, voteCode) {
   const c3 = rem2 % 100;
 
   const partyObj = election.candidates[partyIdx];
+  
   if (!partyObj) return `Codice #${code}`;
 
   const chosenNames = [c1, c2, c3]

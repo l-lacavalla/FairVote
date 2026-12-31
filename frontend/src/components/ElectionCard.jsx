@@ -18,6 +18,15 @@ export default function ElectionCard({id, type, name, description, status, votin
           Vota
         </Link>
       )}
+
+      {status === "close" && (
+        <Link
+          className="btn btn-outline-primary mt-2 align-self-start"
+          to={`/election/${id}/results`}
+        >
+          Vedi risultati
+        </Link>
+      )}
     </div>
     )
 }

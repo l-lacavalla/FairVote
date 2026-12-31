@@ -94,26 +94,42 @@ async def registrate_to_elections(hash: str, commitment: str):
 
 
 
+def _serialize_election(e: Election) -> dict:
+    return {
+        "id": str(e.id),
+        "type": e.type.value if hasattr(e.type, "value") else e.type,
+        "name": e.name,
+        "description": e.description,
+        "status": e.status.value if hasattr(e.status, "value") else e.status,
+        "voting_start": e.voting_start.isoformat(),
+        "voting_end": e.voting_end.isoformat(),
+        "candidates": e.candidates,
+    }
+
+
 async def get_voter_elections(hash: str) -> list[dict]:
-    """Restituisce le elezioni non chiuse a cui l'elettore è registrato, pronte per JSON."""
+    """Restituisce le elezioni attive/aperte dell'elettore e le elezioni chiuse."""
     records = await VoterElection.filter(
         voter_hash=hash,
         is_registered=True,
     ).select_related("election_id").all()
 
     result = []
+    seen_ids: set[str] = set()
+
     for rec in records:
         e = rec.election_id
         if e.status != "close":
-            result.append({
-                "id": str(e.id),
-                "type": e.type.value if hasattr(e.type, "value") else e.type,
-                "name": e.name,
-                "description": e.description,
-                "status": e.status.value if hasattr(e.status, "value") else e.status,
-                "voting_start": e.voting_start.isoformat(),
-                "voting_end": e.voting_end.isoformat(),
-                "candidates": e.candidates
-            })
+            eid = str(e.id)
+            if eid not in seen_ids:
+                seen_ids.add(eid)
+                result.append(_serialize_election(e))
+
+    closed_elections = await Election.filter(status="close").all()
+    for e in closed_elections:
+        eid = str(e.id)
+        if eid not in seen_ids:
+            seen_ids.add(eid)
+            result.append(_serialize_election(e))
 
     return result

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
+
 import {
   getElection,
   getMerkleProof,
@@ -17,7 +18,7 @@ export default function VotePage() {
   const [voteStage, setVoteStage] = useState("idle"); // idle | generating | pending | confirmed
   const [voteError, setVoteError] = useState(null);
   const [txReceipt, setTxReceipt] = useState(null);
-  const trackedNullifierRef = useRef(null);
+  const trackedNullifierRef = useRef(null); // memorizza il nullifierHash dell'ultimo voto inviato per confrontarlo con gli eventi VoteCasted on-chain
 
   useEffect(() => {
     let active = true;
@@ -41,10 +42,12 @@ export default function VotePage() {
 
   // Observer Pattern: aggiorna la UI in modo reattivo alla conferma on-chain di VoteCasted
   useEffect(() => {
-    if (!id) return undefined;
+    if (!id) return undefined; //se id è vuoto, non sottoscrivere eventi
 
+    //altrimenti, sottoscrive il client agli eventi VoteCasted emessi dallo Smart Contract
     const unsubscribe = subscribeToVoteEvents(id, (event) => {
       if (
+        
         trackedNullifierRef.current &&
         String(event.nullifier_hash) === String(trackedNullifierRef.current)
       ) {
@@ -54,7 +57,7 @@ export default function VotePage() {
     });
 
     return unsubscribe;
-  }, [id]);
+  }, [id]); //quando cambia l'id dell'elezione, si annulla la sottoscrizione precedente e se ne crea una nuova
 
   async function handleVote(vote) {
     setVoteError(null);
